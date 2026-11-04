@@ -10,8 +10,10 @@ using OpenTelemetry.Trace;
 using ChannelManagement.Api.Messaging.Requests;
 using ChannelManagement.Api.Messaging;
 
+
 var builder = WebApplication.CreateBuilder(args);
 
+// Add services to the container.
 builder.Services.AddDbContext<ChannelDbContext>(options =>
 {
     if (builder.Configuration["Database:Provider"] == "InMemory")
@@ -20,11 +22,21 @@ builder.Services.AddDbContext<ChannelDbContext>(options =>
     }
     else
     {
-        options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+        options.UseSqlServer(
+            builder.Configuration.GetConnectionString("DefaultConnection"),
+            sql =>
+            {
+                sql.EnableRetryOnFailure(
+                    maxRetryCount: 5,
+                    maxRetryDelay: TimeSpan.FromSeconds(10),
+                    errorNumbersToAdd: null);
+
+                sql.CommandTimeout(5);
+            });
     }
 });
+
 builder.Services.AddScoped<ChannelService>();
-// Add services to the container.
 
 builder.Services.AddSwaggerGen();
 builder.Services.AddControllers();

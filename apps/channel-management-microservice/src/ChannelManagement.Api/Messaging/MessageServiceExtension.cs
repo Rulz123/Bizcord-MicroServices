@@ -8,7 +8,13 @@ public static class MessagingServiceExtensions
         this IServiceCollection services, string connectionString)
     {
         services.AddEasyNetQ(connectionString);
-        services.AddSingleton<IMessageClient, MessageClient>();
+        services.AddSingleton<MessageClient>();
+
+        services.AddSingleton<IMessageClient>(sp => new ResilientMessageClient(
+            sp.GetRequiredService<MessageClient>(),
+            sp.GetRequiredService<ILogger<ResilientMessageClient>>()
+        ));
+
         return services;
     }
 }
