@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using ChannelManagement.Api.Services;
 using ChannelManagement.Api.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +7,7 @@ namespace ChannelManagement.Api.Controllers;
 
 [ApiController]
 [Route("api/channels")]
+[Authorize]
 public class ChannelManagementController : ControllerBase
 {
     private readonly ChannelService _channelService;
