@@ -199,6 +199,7 @@ IMessageHandler<DeletionFailureNotification>
         };
         try
         {
+            //Code for notifying admin about the failure, and that admin needs to notify participants manually
             await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken);
         }
         catch (Exception ex)
