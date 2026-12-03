@@ -42,8 +42,9 @@ builder.Services.AddMessageClient(rabbitMq);
 
 builder.Services
     .AddGraphQLServer()
-    .AddQueryType(typeof(ChannelQuery))
-    .AddMutationType<ChannelMutation>();
+    .AddQueryType<ChannelQuery>()
+    .AddMutationType<ChannelMutation>()
+    .RegisterService<ChannelService>();
 
 var serviceName = builder.Configuration["OpenTelemetry:ServiceName"]
     ?? "Bizcord.ChannelManagementService";

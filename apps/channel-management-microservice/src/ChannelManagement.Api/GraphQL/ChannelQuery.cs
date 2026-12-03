@@ -2,7 +2,7 @@ using ChannelManagement.Api.Models;
 using ChannelManagement.Api.Services;
 
 [QueryType]
-public static class ChannelQuery
+public class ChannelQuery
 {
     public static async Task<List<Channels>> GetChannelByIdAsync(Guid channelId, [Service("channelService")] ChannelService channelService)
     {
