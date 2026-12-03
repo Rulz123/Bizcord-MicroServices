@@ -40,6 +40,10 @@ var rabbitMq = builder.Configuration.GetConnectionString("RabbitMq")
 builder.Services.AddMessageClient(rabbitMq);
 //_______________________________________________________________________________________
 
+builder.Services
+    .AddGraphQLServer()
+    .AddQueryType(typeof(ChannelQuery))
+    .AddMutationType<ChannelMutation>();
 
 var serviceName = builder.Configuration["OpenTelemetry:ServiceName"]
     ?? "Bizcord.ChannelManagementService";
