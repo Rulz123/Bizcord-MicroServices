@@ -9,6 +9,7 @@ using OpenTelemetry.Trace;
 //References
 using ChannelManagement.Api.Messaging.Requests;
 using ChannelManagement.Api.Messaging;
+using ChannelManagement.Api.GraphQL;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +29,12 @@ builder.Services.AddScoped<ChannelService>();
 
 builder.Services.AddSwaggerGen();
 builder.Services.AddControllers();
+
+builder.Services
+    .AddGraphQLServer()
+    .AddQueryType<ChannelQuery>()
+    .AddMutationType<ChannelMutation>();
+    
 builder.Services.AddHealthChecks();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -39,12 +46,6 @@ var rabbitMq = builder.Configuration.GetConnectionString("RabbitMq")
 
 builder.Services.AddMessageClient(rabbitMq);
 //_______________________________________________________________________________________
-
-builder.Services
-    .AddGraphQLServer()
-    .AddQueryType<ChannelQuery>()
-    .AddMutationType<ChannelMutation>()
-    .RegisterService<ChannelService>();
 
 var serviceName = builder.Configuration["OpenTelemetry:ServiceName"]
     ?? "Bizcord.ChannelManagementService";

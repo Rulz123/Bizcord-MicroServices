@@ -1,17 +1,23 @@
 using ChannelManagement.Api.Models;
 using ChannelManagement.Api.Services;
 
-[QueryType]
+namespace ChannelManagement.Api.GraphQL;
+
+
 public class ChannelQuery
 {
-    public static async Task<List<Channels>> GetChannelByIdAsync(Guid channelId, [Service("channelService")] ChannelService channelService)
+    public async Task<Channels> GetChannelByIdAsync(Guid channelId, [Service("channelService")] ChannelService channelService)
     {
-        List<Channels> channels = new List<Channels>();
+
         var channel = await channelService.GetChannelByIdAsync(channelId);
+
         if (channel != null)
-        {
-            channels = new List<Channels> { channel };
-        }
-        return channels;
+            return channel;
+        throw new InvalidOperationException("Channel not found");
+    }
+
+    public async Task<List<Channels>> GetChannelsAsync([Service("channelService")] ChannelService channelService)
+    {
+        return await channelService.GetChannelsAsync();
     }
 }
