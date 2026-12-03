@@ -67,20 +67,21 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(NotifyUsersSuccess message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
-        {
-            // Saga already exists, ignore the message
-            return;
-        }
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
 
-        var state = new SagaState
+        if(state == null)
+            return; // Saga state not found, ignore the message
+
+        state.CurrentStep = nameof(NotifyUsersSuccess);  
+        state.UpdatedAt = DateTime.UtcNow;      
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(NotifyUsersSuccess),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //Code running for terminating calls in the workspace
@@ -110,19 +111,21 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(NotifyUsersFailure message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
-        {
-            // Saga already exists, ignore the message
-            return;
-        }
-        var state = new SagaState
+       var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+        
+        if(state == null)
+            return; // Saga state not found, ignore the message
+        
+        state.CurrentStep = nameof(NotifyUsersFailure);
+        state.UpdatedAt = DateTime.UtcNow;
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(NotifyUsersFailure),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //Code for sending a failure message to admin so admin can notify users
@@ -140,19 +143,21 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(TerminateCallsSuccess message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
-        {
-            // Saga already exists, ignore the message
-            return;
-        }
-        var state = new SagaState
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+        
+        if(state == null)
+            return; // Saga state not found, ignore the message
+        state.CurrentStep = nameof(TerminateCallsSuccess);
+        state.UpdatedAt = DateTime.UtcNow;
+        
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(TerminateCallsSuccess),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //Code for Archiving the channel after terminating calls in the workspace
@@ -184,19 +189,22 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(TerminateCallsFailure message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+        if (state == null)
         {
-            // Saga already exists, ignore the message
+            // Saga state not found, ignore the message
             return;
         }
-        var state = new SagaState
+        state.CurrentStep = nameof(TerminateCallsFailure);
+        state.UpdatedAt = DateTime.UtcNow;
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(TerminateCallsFailure),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //Code for notifying admin about the failure, and that admin needs to notify participants manually
@@ -213,19 +221,22 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(ArchiveChannelSuccess message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+        if (state == null)
         {
-            // Saga already exists, ignore the message
+            // Saga state not found, ignore the message
             return;
         }
-        var state = new SagaState
+        state.CurrentStep = nameof(ArchiveChannelSuccess);
+        state.UpdatedAt = DateTime.UtcNow;
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(ArchiveChannelSuccess),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //code for purging files after archiving the channel
@@ -258,19 +269,22 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(ArchiveChannelFailure message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+        if (state == null)
         {
-            // Saga already exists, ignore the message
+            // Saga state not found, ignore the message
             return;
         }
-        var state = new SagaState
+        state.CurrentStep = nameof(ArchiveChannelFailure);
+        state.UpdatedAt = DateTime.UtcNow;
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(ArchiveChannelFailure),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //Code for stopping achivation and deletion, and restore what can be restored
@@ -287,19 +301,24 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(DeleteFilesSuccess message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+        if (state == null)
         {
-            // Saga already exists, ignore the message
+            // Saga state not found, ignore the message
             return;
         }
-        var state = new SagaState
+
+        state.CurrentStep = nameof(DeleteFilesSuccess);
+        state.UpdatedAt = DateTime.UtcNow;
+
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(DeleteFilesSuccess),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //Code for deleting attached files after archiving the channel
@@ -333,19 +352,22 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(DeleteFilesFailure message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+        if (state == null)
         {
-            // Saga already exists, ignore the message
+            // Saga state not found, ignore the message
             return;
         }
-        var state = new SagaState
+        state.CurrentStep = nameof(DeleteFilesFailure);
+        state.UpdatedAt = DateTime.UtcNow;
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(DeleteFilesFailure),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //Stop deletion and restore what can be restored, send error message to admin
@@ -363,19 +385,22 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(DeletionSuccessNotification message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+        if (state == null)
         {
-            // Saga already exists, ignore the message
+            // Saga state not found, ignore the message
             return;
         }
-        var state = new SagaState
+        state.CurrentStep = nameof(DeletionSuccessNotification);
+        state.UpdatedAt = DateTime.UtcNow;
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(DeletionSuccessNotification),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //Code for sending a success message to admin so admin can notify users about the successful deletion
@@ -401,19 +426,23 @@ IMessageHandler<DeletionFailureNotification>
 
     public async Task Handle(DeletionFailureNotification message, CancellationToken cancellationToken)
     {
-        if (await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken) != null)
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+        if (state == null)
         {
-            // Saga already exists, ignore the message
+            // Saga state not found, ignore the message
             return;
         }
-        var state = new SagaState
+        state.CurrentStep = nameof(DeletionFailureNotification);
+        state.UpdatedAt = DateTime.UtcNow;
+
+        /*var state = new SagaState
         {
             SagaId = message.SagaId,
             WorkspaceId = message.WorkspaceId,
             CurrentStep = nameof(DeletionFailureNotification),
             CreatedAt = message.RequestedAt,
             UpdatedAt = DateTime.UtcNow
-        };
+        };*/
         try
         {
             //Sends error message to admin
