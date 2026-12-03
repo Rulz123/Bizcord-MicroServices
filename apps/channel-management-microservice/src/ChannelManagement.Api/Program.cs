@@ -1,18 +1,23 @@
 //Libraries
-using ChannelManagement.Api.Context;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using ChannelManagement.Api.Services;
+using Microsoft.IdentityModel.Tokens;
+using ChannelManagement.Api.Context;
 using Microsoft.EntityFrameworkCore;
-using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
+using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
+using System.Text;
 
 //References
 using ChannelManagement.Api.Messaging.Requests;
 using ChannelManagement.Api.Messaging;
 using ChannelManagement.Api.GraphQL;
 
+
 var builder = WebApplication.CreateBuilder(args);
 
+// Add services to the container.
 builder.Services.AddDbContext<ChannelDbContext>(options =>
 {
     if (builder.Configuration["Database:Provider"] == "InMemory")
@@ -21,11 +26,47 @@ builder.Services.AddDbContext<ChannelDbContext>(options =>
     }
     else
     {
-        options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+        options.UseSqlServer(
+            builder.Configuration.GetConnectionString("DefaultConnection"),
+            sql =>
+            {
+                sql.EnableRetryOnFailure(
+                    maxRetryCount: 5,
+                    maxRetryDelay: TimeSpan.FromSeconds(10),
+                    errorNumbersToAdd: null);
+
+                sql.CommandTimeout(5);
+            });
     }
 });
+
 builder.Services.AddScoped<ChannelService>();
-// Add services to the container.
+
+//Authentication (JWT, same validation as the API gateway)_______________________________
+// Tokens are issued by the gateway and signed with a shared key. The service validates
+// them itself, so requests that bypass the gateway (direct calls on the service port)
+// are rejected too.
+var signingKey = builder.Configuration["AuthenticationProviderKey"]
+    ?? throw new InvalidOperationException("AuthenticationProviderKey is required.");
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;                   // keep "sub" and "role" claim names as-is
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = false,                         // gateway tokens have no issuer...
+            ValidateAudience = false,                       // ...and no audience
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+            NameClaimType = "sub",
+            RoleClaimType = "role",
+            ClockSkew = TimeSpan.Zero                       // must match the gateway
+        };
+    });
+builder.Services.AddAuthorization();
+//_______________________________________________________________________________________
 
 builder.Services.AddSwaggerGen();
 builder.Services.AddControllers();
@@ -67,11 +108,6 @@ var app = builder.Build();
 app.MapPrometheusScrapingEndpoint("/metrics");
 app.MapHealthChecks("/health");
 
-// TEMPORARY TEST - delete after it works
-app.MapGet("/test-channels/{serverId:guid}", async (Guid serverId, IMessageClient client) =>
-    await client.RequestAsync<ChannelsAndCategoriesRequest, ChannelsAndCategoriesReply>(
-        new ChannelsAndCategoriesRequest(serverId)));
-
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -82,6 +118,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
