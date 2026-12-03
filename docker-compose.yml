@@ -8,6 +8,8 @@ services:
       ConnectionStrings__RabbitMq: "host=rabbitmq;username=guest;password=guest"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+    logging:
+      driver: "json-file"
     ports:
       - "127.0.0.1:${BIZCORD_API_PORT:-18080}:8080"
     depends_on:
@@ -17,6 +19,8 @@ services:
         condition: service_healthy
       sqlserver:
         condition: service_healthy
+      fluentd:
+        condition: service_started
 
   prometheus:
     image: prom/prometheus:v3.5.0
@@ -66,6 +70,18 @@ services:
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
+
+  fluentd:
+    image: fluent/fluentd:latest
+    container_name: fluentd
+    ports:
+      - "24224:24224"
+      - "24224:24224/udp"
+    volumes:
+      - ./fluentd/fluent.conf:/fluentd/etc/fluent.conf
+      - /var/lib/docker/containers:/fluentd/log/containers:ro
+    environment:
+      - FLUENTD_CONF=fluent.conf
 
 volumes:
   sqlserver-data:

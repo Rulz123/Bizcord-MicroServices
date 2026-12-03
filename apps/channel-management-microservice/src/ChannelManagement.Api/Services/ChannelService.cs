@@ -7,14 +7,17 @@ namespace ChannelManagement.Api.Services;
 public class ChannelService
 {
     private readonly ChannelDbContext _context;
+    private readonly ILogger<ChannelService> _logger;
 
-    public ChannelService(ChannelDbContext context)
+    public ChannelService(ChannelDbContext context, ILogger<ChannelService> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     public async Task<List<Channels>> GetChannelsAsync()
     {
+        _logger.LogInformation("Fetching all channels.");
         return await _context.Channels
             .AsNoTracking()
             .ToListAsync();
@@ -22,6 +25,7 @@ public class ChannelService
 
     public async Task<Channels?> GetChannelByIdAsync(Guid id)
     {
+        _logger.LogInformation("Fetching channel by ID.");
         return await _context.Channels
             .AsNoTracking()
             .FirstOrDefaultAsync(channel => channel.id == id);
@@ -29,6 +33,7 @@ public class ChannelService
 
     public async Task<Channels> CreateChannelAsync(CreateChannelRequest request)
     {
+        _logger.LogInformation("Creating new channel.");
         var channel = new Channels
         {
             id = Guid.NewGuid(),
@@ -50,6 +55,7 @@ public class ChannelService
 
     public async Task<bool> UpdateChannelAsync(Guid id, UpdateChannelRequest request)
     {
+        _logger.LogInformation("Updating channel.");
         var channel = await _context.Channels
             .FirstOrDefaultAsync(channel => channel.id == id);
 
@@ -73,6 +79,7 @@ public class ChannelService
 
     public async Task<bool> DeleteChannelAsync(Guid id)
     {
+        _logger.LogInformation("Deleting channel.");
         var channel = await _context.Channels
             .FirstOrDefaultAsync(channel => channel.id == id);
 

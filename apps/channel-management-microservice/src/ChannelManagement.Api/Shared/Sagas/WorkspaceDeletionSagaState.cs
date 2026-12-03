@@ -454,12 +454,12 @@ IMessageHandler<DeletionFailureNotification>
                 ErrorMessage = $"Error saving saga state: {ex.Message}. Deletion completed but notification to admin failed",
                 RequestedAt = DateTime.UtcNow
             }, cancellationToken);
-            try{ await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }   
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
             catch (Exception innerEx)
             {
                 // Log the exception
             }
-            
+
         }
     }
 
@@ -492,7 +492,7 @@ IMessageHandler<DeletionFailureNotification>
         {
             // Log the exception
             state.ErrorMessage = $"Error saving saga state: {ex.Message}. Deletion completed but notification to admin failed";
-            try{ await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }   
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
             catch (Exception innerEx)
             {
                 // Log the exception
