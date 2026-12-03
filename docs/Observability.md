@@ -1,5 +1,64 @@
 # Observability
 
+## Uge 47: Fluentd og GraphQL på main
+
+Kildegrundlag: [Compose](../docker-compose.yml),
+[fluent.conf](../fluentd/fluent.conf) og
+[Program.cs](../apps/channel-management-microservice/src/ChannelManagement.Api/Program.cs).
+Nedenstående er kontrolleret mod `main` ved commit `41fd45d`, ikke ved en ny kørsel.
+
+### Logtransport
+
+`ChannelService` bruger `ILogger`. API-containerens stdout/stderr gemmes af Dockers
+`json-file`-driver. Fluentd er en separat container, der tailer
+`/fluentd/log/containers/*/*.log` fra et read-only mount af værtsmaskinens
+`/var/lib/docker/containers`. JSON-linjerne parses, filtreres og sendes til
+Fluentds egen stdout. Port 24224 er eksponeret, men konfigurationen har ingen
+`forward`-input; API'et sender derfor ikke logs direkte til den port.
+
+```mermaid
+flowchart LR
+  API[API: ILogger / stdout] --> D[Docker: json-file]
+  D -->|read-only mount| F[Fluentd: tail og JSON-parse]
+  F --> G[Filter: attrs.tag = channel-management-api]
+  G --> OUT[Fluentd stdout]
+```
+
+**Begrænsning:** filteret kræver `attrs.tag=channel-management-api`, men Compose
+konfigurerer kun driveren og ingen log-attribut, der giver dette tag. Der er derfor
+ikke belæg for, at API-loggene passerer filteret med denne opsætning. Læsning af
+Docker-mappen kræver desuden passende adgang på værten; position-filen ligger ikke
+i et vedvarende volume. Levering, genlæsning og tab ved genstart er ikke afprøvet i
+gemte resultater her. Central loglagring er ikke opsat og er valgfri i sidecar-labbet.
+
+### GraphQL-præsentation
+
+HotChocolate registreres med `AddGraphQLServer`, `AddQueryType<ChannelQuery>` og
+`AddMutationType<ChannelMutation>`. Begge klasser genbruger `ChannelService`,
+så databaseoperationerne ligger i samme servicelag som REST.
+
+| Klasse | Eksisterende resolver | Servicemetode |
+| --- | --- | --- |
+| `ChannelQuery` | `GetChannelsAsync` | `GetChannelsAsync` |
+| `ChannelQuery` | `GetChannelByIdAsync(channelId)` | `GetChannelByIdAsync` |
+| `ChannelMutation` | `CreateChannel(input)` | `CreateChannelAsync` |
+| `ChannelMutation` | `UpdateChannel(channelId, input)` | `UpdateChannelAsync` |
+| `ChannelMutation` | `DeleteChannel(channelId)` | `DeleteChannelAsync` |
+
+Se [ChannelQuery.cs](../apps/channel-management-microservice/src/ChannelManagement.Api/GraphQL/ChannelQuery.cs)
+og [ChannelMutation.cs](../apps/channel-management-microservice/src/ChannelManagement.Api/GraphQL/ChannelMutation.cs).
+Der **findes mutations i denne branch**, men `Program.cs` kalder ikke
+`MapGraphQL()`. Et tilgængeligt `/graphql`-endpoint eller et kørt schema kan derfor
+ikke dokumenteres. Resolverne efterspørger desuden en navngiven service
+`[Service("channelService")]`, mens DI kun registrerer `AddScoped<ChannelService>()`.
+
+REST-controllerens `[Authorize]`, modelvalidering og særskilte kontrol af tomt
+`ServerId` følger ikke automatisk med til GraphQL. Der ses ingen tilsvarende
+GraphQL-autorisation. Disse huller er beskrevet, ikke rettet.
+GraphQL-HTTP-tests og gemte resultater på denne `main`: **Ikke dokumenteret**.
+
+## Eksisterende OpenTelemetry-opsætning
+
 The current API is in `apps/channel-management-microservice/src/ChannelManagement.Api`.
 OpenTelemetry registration and packages are present, and `/metrics` is mapped for
 Prometheus scraping. `/health` checks liveness only. See the repository README for

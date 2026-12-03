@@ -1,6 +1,31 @@
 # ChannelManagement – Failure points & reliability measures
 
-Scope: `apps/channel-management-microservice/src/ChannelManagement.Api`, plus the Ocelot gateway routes and the shared `docker-compose.yml` entries that concern this service.
+## Uge 44: Status i den aktuelle kode
+
+Kontrolleret mod `main`, commit `41fd45d`. Tabellerne længere nede bevarer den
+oprindelige fejlanalyse og de beskrevne manuelle forsøg. De er historiske noter,
+ikke nye målinger eller garanti for den nuværende opsætning.
+
+| Afhængighed | Implementeret mekanisme | Vigtig grænse |
+| --- | --- | --- |
+| SQL Server | `EnableRetryOnFailure`: højst 5 retries, højst 10 sekunders retry-pause; `CommandTimeout(5)` | Kun fejl, EF klassificerer som midlertidige. 5 sekunder gælder en kommando, ikke hele HTTP-requesten. |
+| RabbitMQ publish/request | Polly: 3 retries med 200 ms udgangspunkt, eksponentiel pause og jitter; 5 sekunder pr. forsøg | Timeout er kooperativ via cancellation. Intet samlet request-budget. |
+| Broker circuit breaker | Fejlrate mindst 50 %, mindst 3 forsøg i et 60-sekunders vindue; åben i 15 sekunder | Tæller forsøg, ikke kun brugerrequests. Responderfejl og allerede åben circuit udløser ikke retry. |
+| RPC-registrering | `ChannelQueryResponder`: pause 2, 4, 8, 16, derefter højst 30 sekunder | Gælder registrering, ikke genbehandling af modtagne beskeder. |
+| Fallback | RPC logger intern fejl og returnerer generisk fejl; publish logger og tæller opgivne events | RPC giver ikke cached svar. Publish-fallback kan miste eventet; ingen outbox. |
+
+Kilder: [Program.cs](../apps/channel-management-microservice/src/ChannelManagement.Api/Program.cs),
+[ResilientMessageClient.cs](../apps/channel-management-microservice/src/ChannelManagement.Api/Messaging/ResilientMessageClient.cs)
+og [ChannelQueryResponder.cs](../apps/channel-management-microservice/src/ChannelManagement.Api/Messaging/Requests/ChannelQueryResponder.cs).
+Gateway-QoS kan ikke efterprøves her: gateway-ruterne er ikke med i repoet.
+`/health` er stadig liveness uden SQL- eller brokercheck.
+
+Bemærk to forskelle fra den historiske opsætning: Compose-forbindelsen til SQL
+angiver ikke `Connect Timeout=5`, og messaging-meteren er ikke tilmeldt med
+`AddMeter("ChannelManagement.Messaging")`. Tælleren `events_publish_failed` findes
+i koden, men eksport til `/metrics` er derfor ikke påvist.
+
+Historisk scope: ChannelManagement, den daværende eksterne Ocelot-gateway og Compose.
 
 Severity: **High** = can take the service down or lose data · **Medium** = degrades requests · **Low** = edge case / operational.
 
@@ -69,7 +94,9 @@ We picked the High items first. Each measure sits in the layer **closest to the 
 - **Retry** only helps for _transient_ faults, so it is always combined with a **timeout** (otherwise retries multiply the wait) and limited to a few attempts with jitter (to avoid hammering a recovering dependency).
 - **Circuit breaker** on the broker makes the service _fail fast_ while RabbitMQ is down instead of paying the timeout on every call. It ignores `EasyNetQResponderException`: if a responder answers with an error, the broker itself is healthy.
 - **Publish vs. request get different fallbacks.** A failed publish is logged and swallowed (the data is already saved); a failed request is rethrown (the caller needs to know there is no answer).
-- **Timeouts must nest:** each inner timeout has to be shorter than the one around it (DB < Polly per‑attempt < EasyNetQ RPC < gateway), otherwise the outer one fires first and the inner policy never gets to act.
+- **Timeout-budgetter skal koordineres.** Det er et designmål, ikke en opfyldt
+	garanti her: DB-command timeout og Polly-timeout er begge 5 sekunder, retries
+	øger den samlede ventetid, og gatewayens timeout kan ikke kontrolleres i repoet.
 - No execution strategy is needed around writes: `ChannelService` only uses single `SaveChangesAsync()` calls, each of which is one transaction that EF can retry as a whole.
 
 ### Known remaining risk
@@ -95,6 +122,10 @@ Setup for all tests: `docker compose up -d sqlserver rabbitmq`, API started loca
 `docker pause` vs `docker stop` is the key distinction: _stop_ tests "dependency unavailable" (connection refused – fast), _pause_ tests "dependency hangs" (no response – only a timeout saves you).
 
 ### Findings from testing
+
+Bevar disse observationer som resultater fra den beskrevne lokale opsætning.
+Der er ikke kørt nye stop/pause-forsøg under dokumentationsarbejdet. Rå logs og
+en commitbinding for de oprindelige forsøg er ikke angivet i filen.
 
 **1. The first test run found a bug in our own reliability code.**
 With RabbitMQ stopped, the API logged `BackgroundService failed` with a `TaskCanceledException` from EasyNetQ, followed by "Application is shutting down": the whole API went down, which is exactly the failure MQ-2 was meant to prevent.

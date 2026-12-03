@@ -24,6 +24,11 @@ supplies the service and database context. The API generates channel IDs.
 
 Default Compose base URL: `http://localhost:18080`.
 
+På den aktuelle `main` kræver alle controllerens ruter et gyldigt bearer-token.
+Ingen bestemt rolle eller workspace-medlemskab kontrolleres her. Se
+[uge 43/45-sikkerhed](SecurityW45.md) for gateway-afgrænsning og JWT-validering.
+Tabellens successvar forudsætter autentifikation; uden gyldigt token returneres 401.
+
 | Method | Route | Success | Other expected results |
 | --- | --- | --- | --- |
 | POST | `/api/channels` | 201, created channel and Location header | 400 for invalid input |
@@ -72,6 +77,10 @@ Follow the [repository setup and test instructions](../README.md#database-setup-
 any tests. SQL Server must have the migration applied and the Compose API must be
 running on port 18080.
 
+Begrænsning ved denne dokumentationsgennemgang: testfilen sender ikke bearer-token,
+selv om controlleren nu har `[Authorize]`. De 14 cases beskriver testindhold,
+ikke 14 dokumenterede beståede tests på den aktuelle beskyttede API.
+
 | Test behaviour | Cases |
 | --- | ---: |
 | Create a channel and retrieve its values by ID | 1 |
@@ -90,8 +99,8 @@ operate on the existing local database; they do not reset or provision it.
 
 The suite does not automate API-restart persistence, broker messaging, contract
 compatibility, or tracing/Prometheus verification. Persistence across an API
-restart was checked manually during development. Messaging and contract tests
-remain separate Moodle assignment work.
+restart was checked manually during development. Messaging og kontrakttests
+findes separat; se [Messaging](Messaging.md). De verificerer ikke saga eller brokerlevering.
 
 ## Manual persistence check
 

@@ -2,6 +2,30 @@
 
 Skole projekt
 
+## System Integration, uge 43–47
+
+Dokumentationen er gennemgået mod seneste `origin/main`, commit `41fd45d`.
+Der er kun redigeret dokumentation; ingen builds, tests eller databaseforsøg er
+kørt i denne gennemgang. Eksisterende forsøgsnoter bevares med deres begrænsninger.
+
+| Kalenderuge | Emne og dokumentation |
+| --- | --- |
+| 43 | [Gateway-afgrænsning, faktiske serviceruter og autorisation](docs/SecurityW45.md#uge-43-og-45-aktuel-afgrænsning) |
+| 44 | [Fejlpunkter, timeouts, retries, circuit breaker og fallback](docs/FailurePointsW44.md) |
+| 45 | [East/west-sikkerhed og manglende Vault-integration](docs/SecurityW45.md) |
+| 46 | [Workspace-saga: beskeder, fejlveje og manglende integration](docs/Messaging.md#uge-46-workspace-sletning-med-saga) |
+| 47 | [Fluentd-logtransport og GraphQL-præsentation](docs/Observability.md#uge-47-fluentd-og-graphql-på-main) |
+
+Vigtige grænser: gateway-koden er ikke med her, sagaen er et ikke-registreret
+skelet, og GraphQL-typerne har ikke et mappet endpoint. Fluentds filter kræver
+en log-attribut, som Compose ikke angiver. Se de enkelte dokumenter for kildehenvisninger.
+
+Opgaverne er sammenholdt med den lokale Moodle-eksport
+`SI_PBSWe26_O_1795772503.zip`: routing/autorisation (516176/516177), reliability
+(518086/518087), east/west og Vault (520610/520611), saga (522713/522714) samt
+sidecar og GraphQL (525392/525393). Central loglagring er valgfri; saga-labbets
+brødtekst bruger den eksisterende MessageClient og egen koordinering.
+
 ## Run the API in Docker (#7)
 
 Requires Docker with Docker Compose. The local stack includes the .NET 10 API,
@@ -27,7 +51,7 @@ The API runs as a non-root user in Production, without Swagger. `/health` return
 `Healthy` for application liveness; it does not check SQL or RabbitMQ connectivity.
 Compose configures `ConnectionStrings__RabbitMq` to use `rabbitmq` on the internal
 network and waits for SQL Server and RabbitMQ healthchecks before starting the API. The local
-RabbitMQ login is `guest` / `guest`; these defaults are not for production use.
+RabbitMQ login comes from `RABBITMQ_USER` and `RABBITMQ_PASSWORD` in the local environment.
 RabbitMQ also publishes its AMQP port at `localhost:5672`.
 
 SQL Server is included in Compose, with data persisted in the `sqlserver-data`
@@ -119,13 +143,15 @@ dotnet tool install --global dotnet-ef --version 10.0.12
 2. Apply the existing migration:
 
    ```powershell
-   dotnet ef database update --project apps/channel-management-microservice/src/ChannelManagement.Api --connection "Server=tcp:127.0.0.1,1433;Database=ChannelManagementDB;User Id=sa;Password=Password123!;TrustServerCertificate=True" -- --environment Development
+   dotnet ef database update --project apps/channel-management-microservice/src/ChannelManagement.Api --connection "$env:BIZCORD_SQL_CONNECTION" -- --environment Development
    ```
 
    Expect `Done.` before continuing. This creates the database if needed and
    applies pending migrations, including the `Channels` table. The explicit IPv4
    TCP address avoids the localhost connection timeout encountered during setup.
-   The credentials match this local school's Compose configuration.
+   Sæt `BIZCORD_SQL_CONNECTION` lokalt til den korrekte forbindelsesstreng med
+   `Server=tcp:127.0.0.1,1433` og den lokale SQL-konfiguration. Secret-værdier
+   gengives ikke her.
 
 3. Build and start the complete stack:
 
@@ -154,7 +180,10 @@ running:
 dotnet test tests/ChannelManagement.Api.IntegrationTests --logger "console;verbosity=detailed"
 ```
 
-Expected result: **14 passed**. These tests send real HTTP requests to
+Historisk forventning: **14 beståede**. På den aktuelle `main` kræver controlleren
+JWT, mens testene ikke sender et token; en ny grøn kørsel er derfor ikke
+dokumenteret. Se [sikkerhedsafgrænsningen](docs/SecurityW45.md#testing).
+These tests send real HTTP requests to
 `http://localhost:18080` and use the API's SQL database. They do not launch the
 API, start containers, or apply migrations. They create temporary records and
 attempt cleanup; an interrupted test run can leave records behind.

@@ -1,6 +1,31 @@
 # ChannelManagement – East/West security
 
-Scope: how ChannelManagement authenticates and authorizes traffic, both from clients via the API gateway (north/south) and from inside the system (east/west).
+## Uge 43 og 45: Aktuel afgrænsning
+
+Kontrolleret mod `main`, commit `41fd45d`. Dette repo indeholder microservicen,
+ikke gatewayens rutefil eller tokenudsteder. Ocelot-pakken alene er ikke en
+gateway: `Program.cs` registrerer hverken Ocelot eller gateway-middleware.
+De tidligere gateway-forsøg nedenfor bevares som historiske noter, ikke som
+verifikation af en gateway i denne branch.
+
+### Ruter og kommunikation (uge 43)
+
+| Faktisk servicerute | Metode | Krav og formål |
+| --- | --- | --- |
+| `/api/channels` | GET, POST | Gyldigt bearer-token; hent liste eller opret kanal. |
+| `/api/channels/{id:guid}` | GET, PUT, DELETE | Gyldigt bearer-token; hent, opdatér eller slet en kanal. |
+| `/health` | GET | Anonym liveness, uden afhængighedskontrol. |
+| `/metrics` | GET | Anonyme Prometheus-metrics. |
+
+REST går gennem `ChannelManagementController` til `ChannelService` og EF Core.
+Compose eksponerer API'et på loopback-port 18080 til containerport 8080.
+Interne kanalforespørgsler går via RabbitMQ til `ChannelQueryResponder`, ikke via
+en intern HTTP-rute. Se [Messaging](Messaging.md).
+
+Den historiske gateway brugte `/channels`, tokenkrav og `role: member`.
+Den præcise omskrivning, stivariabler, downstream-adresse og middleware til
+`X-UserId` kan **ikke efterprøves i dette repo**. Tabellen ovenfor er derfor
+microservicens faktiske ruter, ikke en opfundet gatewaykonfiguration.
 
 ## Starting point
 
@@ -8,7 +33,7 @@ Scope: how ChannelManagement authenticates and authorizes traffic, both from cli
 |---|---|
 | The service had no authentication of its own | Anyone who could reach the service port (18080 / 5041) bypassed the gateway entirely and got full CRUD access without a token. |
 | `X-UserId` trusted from the request | The gateway strips and re-adds this header from the validated token, but a direct call could set it to any value. |
-| RabbitMQ used the default `guest/guest` account | Anything able to reach the broker could read our queues or send requests pretending to be another service. |
+| RabbitMQ used the default account | Anything able to reach the broker could read our queues or send requests pretending to be another service. |
 | `/test-channels` debug endpoint | Unauthenticated request/reply access through the broker. |
 
 The principle behind the changes: **being inside the network is not proof of anything** (zero trust). Each component checks for itself instead of relying on the component in front of it.
@@ -19,18 +44,22 @@ The principle behind the changes: **being inside the network is not proof of any
 
 **Choice:** JWT bearer tokens, the same tokens the API gateway already validates.
 
-- Tokens are issued by the gateway (`POST /faucet` in the exercise setup) and signed with **HMAC-SHA256** using a shared key (`AuthenticationProviderKey`).
-- ChannelManagement validates them itself with `AddAuthentication().AddJwtBearer(...)` in `Program.cs`, using **exactly the same `TokenValidationParameters` as the gateway**: signature and lifetime are validated, issuer and audience are not (the gateway's tokens contain neither), `ClockSkew = 0`, `MapInboundClaims = false` so `sub` and `role` keep their names.
-- The settings are deliberately identical: if gateway and service disagreed about what a valid token is, a request could pass one and fail the other.
-- The service only **validates** tokens; it never issues them, so it needs no token-creation code.
+- Servicen validerer signatur med en symmetrisk `AuthenticationProviderKey` og
+  kontrollerer levetid med `ClockSkew = 0`. Issuer og audience kontrolleres ikke.
+- `MapInboundClaims = false` bevarer `sub` og `role`; de vælges som navn og rolle.
+- Gatewayens `/faucet`, HMAC-SHA256 og tokenlevetid på en time er beskrevet i de
+  oprindelige noter, men tokenudstederen findes ikke i denne branch. Identiske
+  indstillinger mellem gateway og service er derfor ikke efterprøvet her.
+- Servicen udsteder ikke tokens. Valget genbruger JWT-identitet frem for en
+  separat statisk API-nøgle; det beviser ikke, at en bruger er medlem af et workspace.
 
-**Why JWT over API keys:** the gateway already uses JWT, the token carries the caller's identity (`sub`) and role, and it expires after one hour. A static API key would carry no identity and never expire.
+Kilde: [Program.cs](../apps/channel-management-microservice/src/ChannelManagement.Api/Program.cs).
 
 ## 2. Authorization mechanism
 
 | Layer | Checks | Implementation |
 |---|---|---|
-| API gateway | Valid token **and** `role: member` | `AuthenticationOptions` + `RouteClaimsRequirement` on the `/channels` routes |
+| API gateway (historiske noter) | Valid token **and** `role: member` | `AuthenticationOptions` + `RouteClaimsRequirement` på `/channels`; konfigurationen er ikke med her. |
 | ChannelManagement | Valid token, any role | `[Authorize]` on `ChannelManagementController` |
 
 **Decision: the service requires a valid token but does not repeat the role check.** The service's job is to reject unauthenticated and forged requests; role rules live in one place (the gateway). Consequence, accepted deliberately: a `guest` token is rejected by the gateway (403) but accepted on a direct call to the service (200). Repeating the role check in the service (`[Authorize(Roles = "member")]`) would close this, at the cost of keeping role rules in sync in two places.
@@ -46,11 +75,16 @@ The temporary `/test-channels` endpoint was removed.
 
 ## 4. RabbitMQ credentials
 
-- The default `guest/guest` account was replaced by a dedicated user, `channelmanagement`, created via `RABBITMQ_DEFAULT_USER` / `RABBITMQ_DEFAULT_PASS` in `docker-compose.yml`.
-- The password is never committed:
-  - **Docker:** read from a local `.env` file (git-ignored) via `${RABBITMQ_USER}` / `${RABBITMQ_PASSWORD}`.
-  - **Local `dotnet run`:** stored in user-secrets (`ConnectionStrings:RabbitMq`), which override `appsettings.Development.json`.
-- Note: RabbitMQ only creates the default user on first start with empty data. Because the image keeps its data in an anonymous volume, the container must be recreated with `docker compose up -d --force-recreate -V rabbitmq` after changing the credentials.
+- Compose læser `RABBITMQ_USER` og `RABBITMQ_PASSWORD` og giver dem til både
+  brokerens oprettelse af standardbruger og API'ets forbindelsesstreng.
+- Den tidligere lokale bruger hed `channelmanagement`; navnet er ikke fastlagt
+  i Compose. User-secrets kan overstyre `ConnectionStrings:RabbitMq` lokalt,
+  men deres indhold er ikke undersøgt eller gengivet her.
+- Der findes ingen deklarativ broker-policy med mindst mulige rettigheder i
+  repoet. Broker-login autentificerer forbindelsen, ikke hver beskeds afsender
+  eller ret til et bestemt workspace. Ingen TLS eller mTLS er konfigureret her.
+- Oprettelse af standardbruger gælder en ny broker-datamappe; miljøvariabler alene
+  ændrer ikke automatisk eksisterende brugere.
 
 ## 5. Where the secrets live
 
@@ -66,7 +100,19 @@ Setup for a new team member: copy `.env.example` to `.env` and fill in values, a
 
 ---
 
+## 6. HashiCorp Vault (uge 45)
+
+**Ikke implementeret i denne branch.** Der er ingen Vault-service i Compose,
+Vault-klient, secret-hentning i `Program.cs`, auth-metode, tokenfornyelse eller
+policy-fil. `.env` og user-secrets er konfigurationskilder, ikke Vault.
+Der kan derfor ikke dokumenteres et login-flow, en secret-sti eller en afgrænset
+læse-policy. Vault er fortsat fremtidigt arbejde. Ingen secret-værdier er medtaget.
+
 ## Testing
+
+Følgende tabeller er bevarede **historiske manuelle observationer** fra den
+tidligere opsætning. Der er ikke angivet rå logs eller en commitbinding.
+De er ikke genkørt her og beviser ikke gateway- eller brokeropsætningen på `main`.
 
 Tokens from the gateway faucet; requests sent **directly to the service** (`http://localhost:5041`), bypassing the gateway.
 
@@ -85,7 +131,7 @@ RabbitMQ:
 
 | Test | Result |
 |---|---|
-| Management UI login with `guest/guest` | Rejected – user no longer exists |
+| Management UI login with default account | Rejected – user no longer exists |
 | `rabbitmqctl list_users` | Only `channelmanagement` |
 | API started without credentials (falls back to `host=localhost` → `guest`) | Connection refused by broker |
 | API started with the new credentials | "ChannelQueryResponder registered" |
@@ -98,6 +144,15 @@ RabbitMQ:
 - **No issuer or audience in the tokens.** A token issued for one purpose is accepted anywhere. Adding `aud` (e.g. `internal-api`) would stop a user token from being reused against internal routes.
 - **The faucet issues tokens with any claims**, including `role: internal-service`. Acceptable for the exercise; a real system needs an identity provider that decides which claims a caller gets.
 - **`/metrics` is unauthenticated.** It exposes traffic and error data. Planned: serve it on a separate port that is not published by compose, reachable only by Prometheus inside the Docker network.
-- **RabbitMQ user is administrator** and has full permissions on the default vhost. Least privilege would be a user without the administrator tag, limited to the exchanges and queues the service uses.
+- **Historisk brokerbruger havde administratorrettigheder.** Aktuelle tags og
+  vhost-rettigheder kan ikke fastslås ud fra miljøvariablerne. En mindst-mulig-
+  rettigheds-policy er ikke dokumenteret i repoet.
 - **No TLS** between gateway, service and broker (local development setup).
-- **Secrets in plain text** (SQL password in compose, gateway key in the gateway's appsettings) – to be moved to HashiCorp Vault in the next task.
+- **Secrets i konfiguration.** SQL-forbindelsen indeholder en adgangskode i
+  Compose. Gatewayens konfiguration er ikke med her og kan ikke kontrolleres.
+  Flytning til Vault er ikke udført i denne branch.
+
+CRUD-testene i [UnitTestCRUD.cs](../tests/ChannelManagement.Api.IntegrationTests/UnitTestCRUD.cs)
+sender ikke bearer-token, mens controlleren kræver `[Authorize]`. De tidligere
+forventninger om succes er derfor ikke bevis for grønne tests på den aktuelle
+beskyttede API. Ingen tests er kørt under denne dokumentationsopdatering.
