@@ -62,6 +62,11 @@ IMessageHandler<DeletionFailureNotification>
                 ErrorMessage = $"Error saving saga state: {ex.Message}",
                 RequestedAt = DateTime.UtcNow
             }, cancellationToken);
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
+            catch (Exception innerEx)
+            {
+                // Log the exception    
+            }
         }
     }
 
@@ -69,11 +74,11 @@ IMessageHandler<DeletionFailureNotification>
     {
         var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
 
-        if(state == null)
+        if (state == null)
             return; // Saga state not found, ignore the message
 
-        state.CurrentStep = nameof(NotifyUsersSuccess);  
-        state.UpdatedAt = DateTime.UtcNow;      
+        state.CurrentStep = nameof(NotifyUsersSuccess);
+        state.UpdatedAt = DateTime.UtcNow;
         /*var state = new SagaState
         {
             SagaId = message.SagaId,
@@ -99,23 +104,28 @@ IMessageHandler<DeletionFailureNotification>
         catch (Exception ex)
         {
             state.TerminateCallsCompleted = false;
-            await _messageClient.PublishAsync(new NotifyUsersFailure
+            await _messageClient.PublishAsync(new TerminateCallsFailure
             {
                 SagaId = message.SagaId,
                 WorkspaceId = message.WorkspaceId,
                 ErrorMessage = $"Error saving saga state: {ex.Message}",
                 RequestedAt = DateTime.UtcNow
             }, cancellationToken);
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
+            catch (Exception innerEx)
+            {
+                // Log the exception
+            }
         }
     }
 
     public async Task Handle(NotifyUsersFailure message, CancellationToken cancellationToken)
     {
-       var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
-        
-        if(state == null)
+        var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
+
+        if (state == null)
             return; // Saga state not found, ignore the message
-        
+
         state.CurrentStep = nameof(NotifyUsersFailure);
         state.UpdatedAt = DateTime.UtcNow;
         /*var state = new SagaState
@@ -134,22 +144,25 @@ IMessageHandler<DeletionFailureNotification>
         catch (Exception ex)
         {
             state.ErrorMessage = $"Error saving saga state: {ex.Message}. Deletion cancelled";
-            await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken);
-            throw; // Rethrow the exception to ensure the message is not acknowledged
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
+            catch (Exception innerEx)
+            {
+                // Log the exception                
+            }
         }
-
     }
 
 
     public async Task Handle(TerminateCallsSuccess message, CancellationToken cancellationToken)
     {
         var state = await _sagaStateRepository.GetSagaStateAsync(message.SagaId, cancellationToken);
-        
-        if(state == null)
+
+        if (state == null)
             return; // Saga state not found, ignore the message
+
         state.CurrentStep = nameof(TerminateCallsSuccess);
         state.UpdatedAt = DateTime.UtcNow;
-        
+
         /*var state = new SagaState
         {
             SagaId = message.SagaId,
@@ -175,7 +188,6 @@ IMessageHandler<DeletionFailureNotification>
         catch (Exception ex)
         {
             state.TerminateCallsCompleted = false;
-            await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken);
             await _messageClient.PublishAsync(new TerminateCallsFailure
             {
                 SagaId = message.SagaId,
@@ -183,8 +195,13 @@ IMessageHandler<DeletionFailureNotification>
                 ErrorMessage = $"Error saving saga state: {ex.Message}",
                 RequestedAt = DateTime.UtcNow
             }, cancellationToken);
-        }
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
+            catch (Exception innerEx)
+            {
+                // Log the exception                
+            }
 
+        }
     }
 
     public async Task Handle(TerminateCallsFailure message, CancellationToken cancellationToken)
@@ -214,8 +231,12 @@ IMessageHandler<DeletionFailureNotification>
         {
             // Log the exception
             state.ErrorMessage = $"Error saving saga state: {ex.Message}. Deletion cancelled";
-            await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken);
-            throw; // Rethrow the exception to ensure the message is not acknowledged
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
+            catch (Exception innerEx)
+            {
+                // Log the exception                
+            }
+
         }
     }
 
@@ -262,8 +283,12 @@ IMessageHandler<DeletionFailureNotification>
                 ErrorMessage = $"Error saving saga state: {ex.Message}",
                 RequestedAt = DateTime.UtcNow
             }, cancellationToken);
-            await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken);
-            throw; // Rethrow the exception to ensure the message is not acknowledged
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
+            catch (Exception innerEx)
+            {
+                // Log the exception                
+            }
+
         }
     }
 
@@ -294,8 +319,11 @@ IMessageHandler<DeletionFailureNotification>
         {
             // Send error message to admin
             state.ErrorMessage = $"Error saving saga state: {ex.Message}. Deletion cancelled";
-            await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken);
-            throw; // Rethrow the exception to ensure the message is not acknowledged
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
+            catch (Exception innerEx)
+            {
+                // Log the exception                
+            }
         }
     }
 
@@ -346,7 +374,11 @@ IMessageHandler<DeletionFailureNotification>
                 ErrorMessage = $"Error saving saga state: {ex.Message}",
                 RequestedAt = DateTime.UtcNow
             }, cancellationToken);
-            throw; // Rethrow the exception to ensure the message is not acknowledged
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
+            catch (Exception innerEx)
+            {
+                // Log the exception                
+            }
         }
     }
 
@@ -378,8 +410,11 @@ IMessageHandler<DeletionFailureNotification>
         {
             // Log the exception
             state.ErrorMessage = $"Error saving saga state: {ex.Message}. Deletion cancelled";
-            await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken);
-            throw; // Rethrow the exception to ensure the message is not acknowledged
+            try { await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }
+            catch (Exception innerEx)
+            {
+                // Log the exception
+            }
         }
     }
 
@@ -412,7 +447,6 @@ IMessageHandler<DeletionFailureNotification>
         {
             // Log the exception
             state.ErrorMessage = $"Error saving saga state: {ex.Message}. Deletion completed but notification to admin failed";
-            await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken);
             await _messageClient.PublishAsync(new DeletionFailureNotification
             {
                 SagaId = message.SagaId,
@@ -420,7 +454,12 @@ IMessageHandler<DeletionFailureNotification>
                 ErrorMessage = $"Error saving saga state: {ex.Message}. Deletion completed but notification to admin failed",
                 RequestedAt = DateTime.UtcNow
             }, cancellationToken);
-            throw; // Rethrow the exception to ensure the message is not acknowledged
+            try{ await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }   
+            catch (Exception innerEx)
+            {
+                // Log the exception
+            }
+            
         }
     }
 
@@ -453,8 +492,11 @@ IMessageHandler<DeletionFailureNotification>
         {
             // Log the exception
             state.ErrorMessage = $"Error saving saga state: {ex.Message}. Deletion completed but notification to admin failed";
-            await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken);
-            throw; // Rethrow the exception to ensure the message is not acknowledged
+            try{ await _sagaStateRepository.SaveSagaStateAsync(state, cancellationToken); }   
+            catch (Exception innerEx)
+            {
+                // Log the exception
+            }
         }
     }
 }
