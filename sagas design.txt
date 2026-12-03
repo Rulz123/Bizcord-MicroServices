@@ -1,0 +1,28 @@
+Stage 1 User Management - Notify all members for deletion in 60 seconds.
+success: Deletion of users sucessfull
+failure: Deletion failed (saga ends, sends follow-up message)
+compensate: Send a follow-up message that deletion was cancelled
+
+Stage 2:
+Streaming / VOIP: Terminate all active calls in the workspace
+Success: CloseCalls
+Failure: CloseCallsFailure (Sends message to admin about failure, runs compensation)
+Compensate: Calls are gone -Participants need to be notified manually
+
+Stage 3: 
+Channel: Archive all channels and their message history
+Success: ArchivesChannels
+Failure: ArchivesChannelsFailure (halts archivation and deletion, runs compensate)
+Compensation: Restore channels from archive
+
+Stage 4: 
+File Sharing: Mark all workspace files for deletion, begin purge
+Success: DeleteChats
+Failure: DeleteChatsFailure (sends error message to admin, runs compensation)
+Compensation: Cancel purge if it has not yet completed
+
+Stage 5:
+Notification: Send each memeber a final "workspace deleted" notification
+Success: MembersNotifiedDeletion
+Failure MembersNotifiedDeletionFailed (send error message to admin)
+Compensation: No compensation possible - The notification was send
