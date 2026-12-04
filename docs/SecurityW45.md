@@ -101,3 +101,16 @@ RabbitMQ:
 - **RabbitMQ user is administrator** and has full permissions on the default vhost. Least privilege would be a user without the administrator tag, limited to the exchanges and queues the service uses.
 - **No TLS** between gateway, service and broker (local development setup).
 - **Secrets in plain text** (SQL password in compose, gateway key in the gateway's appsettings) – to be moved to HashiCorp Vault in the next task.
+
+---
+
+## Task 02 - HashiCorp Vault: status
+
+**Not implemented on `main`.** There is no Vault container in `docker-compose.yml`, no Vault client in the project, and `Program.cs` does not read secrets from Vault. Secrets still come from the places listed in [section 5](#5-where-the-secrets-live).
+
+What remains:
+
+1. Add a Vault container to `docker-compose.yml`.
+2. Store the SQL Server password, the RabbitMQ login and `AuthenticationProviderKey` in Vault.
+3. Let the API read them at startup, with a policy that only gives read access to its own secrets.
+4. Remove the SQL Server password from `docker-compose.yml` and `appsettings.json`, and replace it, since it is already in the Git history.

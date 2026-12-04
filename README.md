@@ -2,6 +2,20 @@
 
 Skole projekt
 
+## Weekly documentation (weeks 43-47)
+
+| Week | Topic | Documentation | Status |
+| --- | --- | --- | --- |
+| 43 | API gateway routing and authorization | [Week 43](docs/RoutingAuthorizationW43.md) | Gateway is in a separate project |
+| 44 | Failure points and reliability measures | [Week 44](docs/FailurePointsW44.md) | Implemented, with planned items listed |
+| 45 | East/west security and HashiCorp Vault | [Week 45](docs/SecurityW45.md) | Security implemented |
+| 46 | Saga: workspace deletion | [Week 46](docs/SagaW46.md) | Skeleton with mock steps |
+| 47 | Logging sidecar (Fluentd) and GraphQL | [Week 47](docs/SidecarGraphQLW47.md) | In the code, needs small fixes |
+
+**Since week 45:** copy `.env.example` to `.env` and fill in the values before
+running Docker Compose. `/api/channels` also requires a valid JWT. The older
+sections below were written before these changes.
+
 ## Run the API in Docker (#7)
 
 Requires Docker with Docker Compose. The local stack includes the .NET 10 API,
